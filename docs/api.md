@@ -10,7 +10,9 @@ Everything except `/health` needs a Cognito access token. Sign in through Amplif
 Authorization: Bearer <access-token>
 ```
 
-Use the access token with the `aws.cognito.signin.user.admin` scope. The API gets your user ID from the token and checks that the project belongs to you.
+Use the access token with the `aws.cognito.signin.user.admin` scope. The API gets your user ID from the token. Owners have full access to their projects. Users with a `member` record can read a shared project and create, read, update, and delete its milestones and tasks. Only the owner can rename or delete the project.
+
+Membership is checked from the current table record on each request. Existing owners do not need membership records. Invitation and member-management endpoints are not available yet.
 
 ## Endpoints
 
@@ -18,7 +20,7 @@ Use the access token with the `aws.cognito.signin.user.admin` scope. The API get
 | --- | --- |
 | `GET /health` | Returns `{"status":"ok"}` |
 | `GET /me` | Returns your user ID as `{"sub":"..."}` |
-| `GET /projects` | List your projects |
+| `GET /projects` | List your owned and shared projects |
 | `GET /projects?projectId=<id>` | Get one project |
 | `POST /projects` | Create a project |
 | `PATCH /projects?projectId=<id>` | Rename a project |
@@ -67,6 +69,6 @@ The API saves these related changes in the backend. Fetch the related tasks or m
 
 ## Errors
 
-`400` means a bad request, `401` or `403` means an auth issue, and `404` means the item wasn't found or the project isn't yours. Milestone and task creation can also return `409` if the generated storage key already exists.
+`400` means a bad request, `401` or `403` means an auth issue, and `404` means the item wasn't found or you don't have the required project access. Project rename and deletion return `404` for non-owners, including members. Milestone and task creation can also return `409` if the generated storage key already exists.
 
 Handler errors return a message, like `{"message":"Project not found"}`.

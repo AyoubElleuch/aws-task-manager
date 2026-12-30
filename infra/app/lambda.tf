@@ -34,9 +34,10 @@ resource "aws_lambda_function" "projects" {
 
   environment {
     variables = {
-      PROJECTS_TABLE   = aws_dynamodb_table.projects.name
-      MILESTONES_TABLE = aws_dynamodb_table.milestones.name
-      TASKS_TABLE      = aws_dynamodb_table.tasks.name
+      PROJECTS_TABLE        = aws_dynamodb_table.projects.name
+      MILESTONES_TABLE      = aws_dynamodb_table.milestones.name
+      TASKS_TABLE           = aws_dynamodb_table.tasks.name
+      PROJECT_MEMBERS_TABLE = aws_dynamodb_table.project_members.name
     }
   }
 
@@ -58,9 +59,10 @@ resource "aws_lambda_function" "milestones" {
 
   environment {
     variables = {
-      MILESTONES_TABLE = aws_dynamodb_table.milestones.name
-      PROJECTS_TABLE   = aws_dynamodb_table.projects.name
-      TASKS_TABLE      = aws_dynamodb_table.tasks.name
+      MILESTONES_TABLE      = aws_dynamodb_table.milestones.name
+      PROJECTS_TABLE        = aws_dynamodb_table.projects.name
+      TASKS_TABLE           = aws_dynamodb_table.tasks.name
+      PROJECT_MEMBERS_TABLE = aws_dynamodb_table.project_members.name
     }
   }
 
@@ -82,9 +84,10 @@ resource "aws_lambda_function" "tasks" {
 
   environment {
     variables = {
-      TASKS_TABLE      = aws_dynamodb_table.tasks.name
-      PROJECTS_TABLE   = aws_dynamodb_table.projects.name
-      MILESTONES_TABLE = aws_dynamodb_table.milestones.name
+      TASKS_TABLE           = aws_dynamodb_table.tasks.name
+      PROJECTS_TABLE        = aws_dynamodb_table.projects.name
+      MILESTONES_TABLE      = aws_dynamodb_table.milestones.name
+      PROJECT_MEMBERS_TABLE = aws_dynamodb_table.project_members.name
     }
   }
 

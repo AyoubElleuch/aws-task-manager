@@ -15,6 +15,7 @@ import {
 
 import { deleteTasks } from "./deleteTasks.js";
 import { getTasks } from "./getTasks.js";
+import { getProject } from "./getProject.js";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -41,12 +42,8 @@ export async function handler(
   const projectId = event.queryStringParameters?.projectId;
   if (!projectId?.trim()) return json(400, { message: "Project ID is required" });
 
-  const project = await db.send(new GetCommand({
-    TableName: projectsTable,
-    Key: { userId, projectId },
-    ConsistentRead: true,
-  }));
-  if (!project.Item) return json(404, { message: "Project not found" });
+  const project = await getProject(db, projectsTable, userId, projectId);
+  if (!project) return json(404, { message: "Project not found" });
 
   const method = event.requestContext.http.method;
   const milestoneId = event.queryStringParameters?.milestoneId;

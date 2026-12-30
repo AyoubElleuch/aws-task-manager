@@ -7,6 +7,7 @@ const send = vi.spyOn(DynamoDBDocumentClient.prototype, "send");
 vi.stubEnv("PROJECTS_TABLE", "test-projects");
 vi.stubEnv("MILESTONES_TABLE", "test-milestones");
 vi.stubEnv("TASKS_TABLE", "test-tasks");
+vi.stubEnv("PROJECT_MEMBERS_TABLE", "test-members");
 
 beforeEach(() => {
   send.mockReset();
@@ -41,6 +42,15 @@ const task = {
   completed: false,
 };
 
+test("a member can read tasks from the owner's project", async () => {
+  mockDb({}, { Item: { ownerId: "owner", role: "member" } }, { Item: { ...project, userId: "owner" } }, { Item: milestone }, { Items: [task] });
+
+  const response = await handler(event("GET"));
+
+  expect(response.statusCode).toBe(200);
+  expect(JSON.parse(response.body ?? "")).toEqual({ tasks: [task] });
+});
+
 test("requires an authenticated user", async () => {
   const request = event("GET");
   request.requestContext.authorizer.jwt.claims = {};
@@ -51,13 +61,13 @@ test("requires an authenticated user", async () => {
   expect(send).not.toHaveBeenCalled();
 });
 
-test("requires a project owned by the user", async () => {
+test("requires ownership or project membership", async () => {
   mockDb({});
 
   const response = await handler(event("POST", undefined, '{"name":"Write spec"}'));
 
   expect(response.statusCode).toBe(404);
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(2);
   expect(send.mock.calls[0][0]).toMatchObject({
     input: { TableName: "test-projects", Key: { userId: "user-123", projectId: "project-1" } },
   });

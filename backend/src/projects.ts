@@ -10,10 +10,12 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  type QueryCommandOutput,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 
 import { deleteTasks } from "./deleteTasks.js";
+import { getProject } from "./getProject.js";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -44,25 +46,50 @@ export async function handler(
         return json(400, { message: "Project ID is required" });
       }
 
-      const result = await db.send(new GetCommand({
-        TableName: table,
-        Key: { userId, projectId },
-      }));
-
-      if (!result.Item) {
+      const project = await getProject(db, table, userId, projectId);
+      if (!project) {
         return json(404, { message: "Project not found" });
       }
 
-      return json(200, { project: result.Item });
+      return json(200, { project });
     }
 
-    const page = await db.send(new QueryCommand({
-      TableName: table,
-      KeyConditionExpression: "userId = :userId",
-      ExpressionAttributeValues: { ":userId": userId },
-    }));
+    const membersTable = process.env.PROJECT_MEMBERS_TABLE;
+    if (!membersTable) throw new Error("PROJECT_MEMBERS_TABLE is missing");
 
-    return json(200, { projects: page.Items ?? [] });
+    const projects = new Map<string, Record<string, unknown>>();
+    let lastKey: Record<string, unknown> | undefined;
+    do {
+      const page = await db.send(new QueryCommand({
+        TableName: table,
+        KeyConditionExpression: "userId = :userId",
+        ExpressionAttributeValues: { ":userId": userId },
+        ConsistentRead: true,
+        ExclusiveStartKey: lastKey,
+      }));
+      for (const project of page.Items ?? []) {
+        projects.set(project.projectId, project);
+      }
+      lastKey = page.LastEvaluatedKey;
+    } while (lastKey);
+
+    do {
+      const page: QueryCommandOutput = await db.send(new QueryCommand({
+        TableName: membersTable,
+        IndexName: "userId-index",
+        KeyConditionExpression: "userId = :userId",
+        ExpressionAttributeValues: { ":userId": userId },
+        ExclusiveStartKey: lastKey,
+      }));
+      for (const member of page.Items ?? []) {
+        if (typeof member.projectId !== "string" || !member.projectId.trim() || projects.has(member.projectId)) continue;
+        const project = await getProject(db, table, userId, member.projectId);
+        if (project) projects.set(member.projectId, project);
+      }
+      lastKey = page.LastEvaluatedKey;
+    } while (lastKey);
+
+    return json(200, { projects: [...projects.values()] });
   }
 
   if (event.requestContext.http.method === "POST") {

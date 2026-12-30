@@ -7,6 +7,7 @@ const send = vi.spyOn(DynamoDBDocumentClient.prototype, "send");
 vi.stubEnv("PROJECTS_TABLE", "test-projects");
 vi.stubEnv("MILESTONES_TABLE", "test-milestones");
 vi.stubEnv("TASKS_TABLE", "test-tasks");
+vi.stubEnv("PROJECT_MEMBERS_TABLE", "test-members");
 
 beforeEach(() => send.mockReset());
 
@@ -28,13 +29,22 @@ function event(method: string, projectId = "project-1", milestoneId?: string, bo
 const project = { userId: "user-123", projectId: "project-1", name: "Home" };
 const milestone = { projectId: "project-1", milestoneId: "milestone-1", name: "Plan", completed: false };
 
-test("does not allow access to a project the user does not own", async () => {
+test("a member can read milestones from the owner's project", async () => {
+  mockDb({}, { Item: { ownerId: "owner", role: "member" } }, { Item: { ...project, userId: "owner" } }, { Items: [milestone] });
+
+  const response = await handler(event("GET"));
+
+  expect(response.statusCode).toBe(200);
+  expect(JSON.parse(response.body ?? "")).toEqual({ milestones: [milestone] });
+});
+
+test("does not allow access without ownership or membership", async () => {
   mockDb({});
 
   const response = await handler(event("POST", "project-1", undefined, JSON.stringify({ name: "Plan" })));
 
   expect(response.statusCode).toBe(404);
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(2);
 });
 
 test("GET lists milestones and retrieves one milestone", async () => {
